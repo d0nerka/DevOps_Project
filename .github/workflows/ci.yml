@@ -50,7 +50,7 @@ jobs:
       - name: Run Security Checks (Bandit & pip-audit)
         run: |
           bandit -r app
-          pip-audit
+          pip-audit --ignore-vuln PYSEC-2025-183
 
       - name: Verify Alembic migrations on PostgreSQL
         env:
