@@ -1,0 +1,400 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — DEV CRM{% endblock %}
+{% block page_title %}<span data-i18n="nav_dashboard">Dashboard</span>{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title-group">
+    <h1 data-i18n="dash_headline">Revenue &amp; Pipeline Pulse</h1>
+    <p data-i18n="dash_subtitle">Key revenue indicators, pipeline velocity, and follow-up tasks.</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-secondary btn-sm" onclick="sendTelegramSummary()" title="Отправить актуальную сводку в Telegram">
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="22" y1="2" x2="11" y2="13"/>
+        <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+      </svg>
+      <span>Сводка в Telegram</span>
+    </button>
+    <a href="/tasks" class="btn btn-secondary btn-sm" data-i18n="nav_tasks">Tasks</a>
+    <a href="/deals" class="btn btn-primary btn-sm" data-i18n="new_deal">+ New Deal</a>
+  </div>
+</div>
+
+<!-- 4 KPI Cards in a Linear Grid -->
+<div class="kpi-grid">
+  <!-- 1. Total Clients -->
+  <div class="kpi-card">
+    <div class="kpi-header">
+      <span class="kpi-title" data-i18n="stat_clients">Total Clients</span>
+      <div class="kpi-icon-box">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+      </div>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-val" id="stat-clients">0</div>
+      <span class="trend-badge trend-up">↗ Active</span>
+    </div>
+  </div>
+
+  <!-- 2. Active Leads -->
+  <div class="kpi-card">
+    <div class="kpi-header">
+      <span class="kpi-title" data-i18n="stat_leads">Active Leads</span>
+      <div class="kpi-icon-box">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+        </svg>
+      </div>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-val" id="stat-leads">0</div>
+      <span class="trend-badge trend-neutral">→ Inbound</span>
+    </div>
+  </div>
+
+  <!-- 3. Deals in Progress -->
+  <div class="kpi-card">
+    <div class="kpi-header">
+      <span class="kpi-title" data-i18n="stat_active_deals">Deals in Progress</span>
+      <div class="kpi-icon-box">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
+          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+        </svg>
+      </div>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-val" id="stat-active-deals">0</div>
+      <span class="trend-badge trend-up">Won: <strong id="stat-won-deals" style="margin-left: 2px;">0</strong></span>
+    </div>
+  </div>
+
+  <!-- 4. Won Revenue -->
+  <div class="kpi-card">
+    <div class="kpi-header">
+      <span class="kpi-title" data-i18n="stat_revenue">Won Revenue</span>
+      <div class="kpi-icon-box" style="color: var(--success);">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="1" x2="12" y2="23"/>
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+        </svg>
+      </div>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-val kpi-val-primary" id="stat-revenue">$0.00</div>
+      <span class="trend-badge trend-up">Closed</span>
+    </div>
+  </div>
+</div>
+
+<!-- Middle Row: Follow-up Tasks Widget + Requires Attention Widget -->
+<div class="dashboard-columns" style="margin-bottom: 20px;">
+  <!-- Follow-up Tasks Widget -->
+  <div class="panel">
+    <div class="panel-header" style="justify-content: space-between;">
+      <div class="panel-title">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l3 3L22 4"/>
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+        <span data-i18n="tasks_widget_title">Upcoming Tasks</span>
+      </div>
+      <a href="/tasks" class="btn btn-secondary btn-xs" data-i18n="nav_tasks">View All</a>
+    </div>
+    <div id="dash-tasks-widget" style="padding: 6px 0;">
+      <div class="empty-state" style="padding: 20px;">Loading tasks...</div>
+    </div>
+  </div>
+
+  <!-- Requires Attention Widget (Bitrix24 style) -->
+  <div class="panel">
+    <div class="panel-header" style="justify-content: space-between;">
+      <div class="panel-title">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--danger);">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span>Требуют внимания</span>
+      </div>
+      <div class="attention-tabs">
+        <button type="button" class="attention-tab-btn active" id="att-tab-deals" onclick="setAttentionTab('deals')">Сделки без задач (<span id="att-deals-count">0</span>)</button>
+        <button type="button" class="attention-tab-btn" id="att-tab-leads" onclick="setAttentionTab('leads')">Зависшие лиды (<span id="att-leads-count">0</span>)</button>
+      </div>
+    </div>
+    <div id="attention-content" style="padding: 6px 0;">
+      <div class="empty-state" style="padding: 20px;">Загрузка данных внимания...</div>
+    </div>
+  </div>
+</div>
+
+<!-- Funnel Breakdown & Conversion Row -->
+<div class="dashboard-columns" style="margin-bottom: 20px;">
+  <!-- Funnel Breakdown Panel -->
+  <div class="panel">
+    <div class="panel-header" style="justify-content: space-between;">
+      <div class="panel-title">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"/>
+          <line x1="12" y1="20" x2="12" y2="4"/>
+          <line x1="6" y1="20" x2="6" y2="14"/>
+        </svg>
+        <span data-i18n="pipeline_breakdown">Pipeline Breakdown</span>
+      </div>
+      <div>
+        <span style="font-size: 12px; color: var(--text-muted);">Win Rate:</span>
+        <span class="conversion-pill" id="funnel-deal-win-rate">0%</span>
+      </div>
+    </div>
+    <div id="pipeline-bars" style="margin-bottom: 20px;"></div>
+
+    <div class="panel-header" style="margin-top: 10px; justify-content: space-between;">
+      <div class="panel-title">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+        </svg>
+        <span data-i18n="leads_by_status">Leads by Status</span>
+      </div>
+      <div>
+        <span style="font-size: 12px; color: var(--text-muted);">Lead Conversion:</span>
+        <span class="conversion-pill" id="funnel-lead-conversion">0%</span>
+      </div>
+    </div>
+    <div id="leads-bars"></div>
+  </div>
+
+  <!-- Bottom Row: Recent Activity Feed -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <polyline points="12 6 12 12 16 14"/>
+        </svg>
+        <span data-i18n="recent_activity">Recent Activity</span>
+      </div>
+    </div>
+    <div id="recent-activity"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let cachedStats = null;
+  let cachedTasks = [];
+  let currentAttentionTab = "deals";
+
+  function setAttentionTab(tab) {
+    currentAttentionTab = tab;
+    document.getElementById("att-tab-deals").classList.toggle("active", tab === "deals");
+    document.getElementById("att-tab-leads").classList.toggle("active", tab === "leads");
+    renderAttentionWidget();
+  }
+
+  function renderAttentionWidget() {
+    const el = document.getElementById("attention-content");
+    if (!cachedStats) return;
+
+    if (currentAttentionTab === "deals") {
+      const deals = cachedStats.deals_without_tasks || [];
+      if (!deals.length) {
+        el.innerHTML = `<div class="empty-state" style="padding: 20px;">✅ Все активные сделки имеют открытые задачи!</div>`;
+        return;
+      }
+      el.innerHTML = `
+        <div class="attention-list">
+          ${deals.map(d => `
+            <div class="attention-card">
+              <div class="attention-card-info">
+                <span class="attention-card-title">${escapeHtml(d.title)}</span>
+                <span class="attention-card-subtitle">${escapeHtml(d.client_name || "Без клиента")} · ${formatCurrency(d.amount)} · ${d.status}</span>
+              </div>
+              <a href="/deals?client_id=${d.client_id || ''}" class="btn btn-secondary btn-xs">+ Задача</a>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    } else {
+      const leads = cachedStats.stale_leads || [];
+      if (!leads.length) {
+        el.innerHTML = `<div class="empty-state" style="padding: 20px;">✅ Нет зависших лидов без активности.</div>`;
+        return;
+      }
+      el.innerHTML = `
+        <div class="attention-list">
+          ${leads.map(l => `
+            <div class="attention-card">
+              <div class="attention-card-info">
+                <span class="attention-card-title">${escapeHtml(l.title)}</span>
+                <span class="attention-card-subtitle">${escapeHtml(l.client_name || "Без клиента")} · Без обновлений ${l.days_stale} дн.</span>
+              </div>
+              <a href="/leads" class="btn btn-secondary btn-xs">В работу</a>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+  }
+
+  function renderBars(containerId, items) {
+    const el = document.getElementById(containerId);
+    if (!items || items.length === 0) {
+      el.innerHTML = `<div class="empty-state" style="padding: 16px;">${t("no_data")}</div>`;
+      return;
+    }
+    const max = Math.max(...items.map(i => i.count), 1);
+    el.innerHTML = items.map(item => `
+      <div class="bar-row">
+        <span class="bar-label">${tStatus(item.status)}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="width: ${(item.count / max) * 100}%"></div>
+        </div>
+        <span class="bar-count">${item.count}</span>
+      </div>
+    `).join("");
+  }
+
+  function renderDashboard(stats) {
+    cachedStats = stats;
+    document.getElementById("stat-clients").textContent = stats.total_clients;
+    document.getElementById("stat-leads").textContent = stats.total_leads;
+    document.getElementById("stat-active-deals").textContent = stats.active_deals;
+    document.getElementById("stat-won-deals").textContent = stats.won_deals;
+    document.getElementById("stat-revenue").textContent = formatCurrency(stats.total_revenue);
+
+    // Attention counts
+    document.getElementById("att-deals-count").textContent = stats.deals_without_tasks_count || 0;
+    document.getElementById("att-leads-count").textContent = stats.stale_leads_count || 0;
+    renderAttentionWidget();
+
+    // Funnel conversions
+    const dealWinRate = stats.funnel_conversion && stats.funnel_conversion.deal_win_rate ? stats.funnel_conversion.deal_win_rate : 0;
+    const leadConvRate = stats.funnel_conversion && stats.funnel_conversion.lead_to_deal_rate ? stats.funnel_conversion.lead_to_deal_rate : 0;
+    document.getElementById("funnel-deal-win-rate").textContent = `${dealWinRate}%`;
+    document.getElementById("funnel-lead-conversion").textContent = `${leadConvRate}%`;
+
+    renderBars("pipeline-bars", stats.deals_by_status);
+    renderBars("leads-bars", stats.leads_by_status);
+
+    const actEl = document.getElementById("recent-activity");
+    if (!stats.recent_activity || !stats.recent_activity.length) {
+      actEl.innerHTML = `<div class="empty-state" style="padding: 20px;">${t("no_activity")}</div>`;
+      return;
+    }
+    actEl.innerHTML = `
+      <div class="activity-list">
+        ${stats.recent_activity.map(item => `
+          <div class="activity-item">
+            <div class="activity-left">
+              <div class="activity-icon-dot">${(item.entity_type || "e")[0].toUpperCase()}</div>
+              <div>
+                <div class="activity-title-line">
+                  <strong>${escapeHtml(item.title)}</strong>
+                  ${item.status ? `<span class="${statusBadgeClass(item.status)}" style="margin-left: 6px;">${tStatus(item.status)}</span>` : ""}
+                </div>
+                <div class="activity-sub-line">${item.entity_type.toUpperCase()}</div>
+              </div>
+            </div>
+            <span class="activity-time">${formatDate(item.created_at)}</span>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  async function loadTasksWidget() {
+    const container = document.getElementById("dash-tasks-widget");
+    try {
+      cachedTasks = await apiFetch("/api/tasks");
+      renderTasksWidget(cachedTasks);
+    } catch (err) {
+      container.innerHTML = `<div class="empty-state" style="padding: 16px;">${err.message}</div>`;
+    }
+  }
+
+  function renderTasksWidget(tasks) {
+    const container = document.getElementById("dash-tasks-widget");
+    if (!tasks || !tasks.length) {
+      container.innerHTML = `<div class="empty-state" style="padding: 20px;">${t("no_tasks")}</div>`;
+      return;
+    }
+
+    const todayStr = new Date().toISOString().split("T")[0];
+
+    // Show up to 5 most urgent tasks
+    const activeTasks = tasks.filter(t => !t.is_done);
+    const displayTasks = (activeTasks.length > 0 ? activeTasks : tasks).slice(0, 5);
+
+    container.innerHTML = `
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        ${displayTasks.map(task => {
+          let badge = "";
+          if (task.is_done) {
+            badge = `<span class="badge badge-won">Выполнено</span>`;
+          } else if (task.due_date && task.due_date < todayStr) {
+            badge = `<span class="badge badge-lost">Просрочено</span>`;
+          } else if (task.due_date === todayStr) {
+            badge = `<span class="badge badge-progress">Сегодня</span>`;
+          }
+
+          const metaDesc = [task.client_name, task.deal_title].filter(Boolean).join(" · ");
+
+          return `
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-btn); gap: 10px;">
+              <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                <input type="checkbox" ${task.is_done ? "checked" : ""} style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--primary);" onchange="toggleTaskDone(${task.id})">
+                <div style="min-width: 0;">
+                  <div style="font-size: 13.5px; font-weight: 500; color: var(--text); ${task.is_done ? "text-decoration: line-through; opacity: 0.6;" : ""}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    ${escapeHtml(task.title)}
+                  </div>
+                  <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 1px;">
+                    ${escapeHtml(metaDesc) || "—"}
+                  </div>
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+                ${badge}
+                <span style="font-size: 12px; color: var(--text-muted);">${task.due_date ? formatDate(task.due_date) : ""}</span>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  async function toggleTaskDone(taskId) {
+    try {
+      await apiFetch(`/api/tasks/${taskId}/toggle`, { method: "PATCH" });
+      await loadTasksWidget();
+      const stats = await apiFetch("/api/dashboard/stats");
+      renderDashboard(stats);
+      updateSidebarBadge();
+      showToast(t("toast_task_toggled"));
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    const user = await requireAuth();
+    if (!user) return;
+
+    try {
+      const stats = await apiFetch("/api/dashboard/stats");
+      renderDashboard(stats);
+      await loadTasksWidget();
+      updateSidebarBadge();
+    } catch (err) {
+      console.error("Dashboard error:", err);
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environment
+.venv/
+venv/
+ENV/
+env/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Testing, coverage & linting
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+junit-report.xml
+htmlcov/
+
+# Databases & SQLite
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+
+# Docker & local builds
+docker-data/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*.swo

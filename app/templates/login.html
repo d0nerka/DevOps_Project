@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — DEV CRM</title>
+  <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css?v=3.0">
+</head>
+<body>
+  <div class="auth-wrapper">
+    <div class="auth-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <div class="auth-brand" style="display: flex; align-items: center; gap: 8px;">
+          <img src="/static/img/logo.svg" alt="DEV CRM" width="28" height="28" style="border-radius: 6px;">
+          <span style="font-weight: 700; font-size: 16px; color: var(--text); letter-spacing: -0.02em;">DEV CRM</span>
+        </div>
+        <div class="lang-group">
+          <button type="button" class="lang-btn" data-lang="ru" onclick="setLang('ru')">RU</button>
+          <button type="button" class="lang-btn" data-lang="kz" onclick="setLang('kz')">KZ</button>
+          <button type="button" class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
+        </div>
+      </div>
+
+      <h2 style="font-size: 18px; font-weight: 700; color: var(--text);" data-i18n="login_title">Sign in to DEV CRM</h2>
+      <p class="auth-subtitle" data-i18n="login_subtitle">Sign in to manage your clients, leads, deals, and tasks.</p>
+      
+      <div id="login-alert" class="alert alert-error"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label class="form-label" for="email" data-i18n="email">Email</label>
+          <input class="input" type="email" id="email" required placeholder="admin@devcrm.local">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password" data-i18n="password">Password</label>
+          <input class="input" type="password" id="password" required placeholder="••••••••">
+        </div>
+        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block" style="padding: 9px;" data-i18n="sign_in">Sign In</button>
+      </form>
+
+      <div class="demo-box">
+        <div class="demo-title" data-i18n="demo_title">Demo Account</div>
+        <div class="demo-creds">admin@devcrm.local / admin123</div>
+        <button type="button" id="demo-login-btn" class="btn btn-secondary btn-xs btn-block" onclick="loginAsDemo()" data-i18n="demo_btn">
+          Sign in as Demo Admin
+        </button>
+      </div>
+
+      <p style="margin-top: 18px; text-align: center; color: var(--text-muted); font-size: 12.5px;">
+        <span data-i18n="no_account">Don't have an account?</span>
+        <a href="/register" style="color: var(--primary); font-weight: 500; margin-left: 4px;" data-i18n="register_link">Create one</a>
+      </p>
+    </div>
+  </div>
+
+  <script src="/static/js/i18n.js?v=3.0"></script>
+  <script src="/static/js/app.js?v=3.0"></script>
+  <script>
+    if (getToken()) {
+      window.location.href = "/dashboard";
+    }
+
+    async function loginAsDemo() {
+      document.getElementById("email").value = "admin@devcrm.local";
+      document.getElementById("password").value = "admin123";
+      document.getElementById("login-form").requestSubmit();
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert("login-alert");
+      const btn = document.getElementById("login-submit-btn");
+      setButtonLoading(btn, true, t("signing_in"));
+
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      try {
+        const data = await apiFetch("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password })
+        });
+        setToken(data.access_token);
+        window.location.href = "/dashboard";
+      } catch (err) {
+        // If devcrm user not found, try fallback to minicrm user for existing local DBs
+        if (email === "admin@devcrm.local") {
+          try {
+            const fallbackData = await apiFetch("/api/auth/login", {
+              method: "POST",
+              body: JSON.stringify({ email: "admin@minicrm.local", password })
+            });
+            setToken(fallbackData.access_token);
+            window.location.href = "/dashboard";
+            return;
+          } catch {
+            // ignore
+          }
+        }
+        showAlert("login-alert", err.message);
+      } finally {
+        setButtonLoading(btn, false);
+      }
+    });
+  </script>
+</body>
+</html>

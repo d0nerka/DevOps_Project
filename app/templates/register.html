@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register — DEV CRM</title>
+  <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css?v=3.0">
+</head>
+<body>
+  <div class="auth-wrapper">
+    <div class="auth-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <div class="auth-brand" style="display: flex; align-items: center; gap: 8px;">
+          <img src="/static/img/logo.svg" alt="DEV CRM" width="28" height="28" style="border-radius: 6px;">
+          <span style="font-weight: 700; font-size: 16px; color: var(--text); letter-spacing: -0.02em;">DEV CRM</span>
+        </div>
+        <div class="lang-group">
+          <button type="button" class="lang-btn" data-lang="ru" onclick="setLang('ru')">RU</button>
+          <button type="button" class="lang-btn" data-lang="kz" onclick="setLang('kz')">KZ</button>
+          <button type="button" class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
+        </div>
+      </div>
+
+      <h2 style="font-size: 18px; font-weight: 700; color: var(--text);" data-i18n="register_title">Create Account</h2>
+      <p class="auth-subtitle" data-i18n="register_subtitle">Create your workspace account.</p>
+      
+      <div id="register-alert" class="alert alert-error"></div>
+
+      <form id="register-form">
+        <div class="form-group">
+          <label class="form-label" for="full_name" data-i18n="full_name">Full Name</label>
+          <input class="input" type="text" id="full_name" required minlength="2" placeholder="Jane Doe">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="email" data-i18n="email">Email</label>
+          <input class="input" type="email" id="email" required placeholder="jane@company.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password" data-i18n="password">Password</label>
+          <input class="input" type="password" id="password" required minlength="6" placeholder="Min. 6 characters">
+        </div>
+        <button type="submit" id="register-submit-btn" class="btn btn-primary btn-block" style="padding: 9px;" data-i18n="create_account">Create Account</button>
+      </form>
+
+      <p style="margin-top: 18px; text-align: center; color: var(--text-muted); font-size: 12.5px;">
+        <span data-i18n="have_account">Already have an account?</span>
+        <a href="/login" style="color: var(--primary); font-weight: 500; margin-left: 4px;" data-i18n="login_link">Sign in</a>
+      </p>
+    </div>
+  </div>
+
+  <script src="/static/js/i18n.js?v=3.0"></script>
+  <script src="/static/js/app.js?v=3.0"></script>
+  <script>
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert("register-alert");
+      const btn = document.getElementById("register-submit-btn");
+      setButtonLoading(btn, true, t("creating_account"));
+
+      const payload = {
+        full_name: document.getElementById("full_name").value.trim(),
+        email: document.getElementById("email").value.trim(),
+        password: document.getElementById("password").value
+      };
+
+      try {
+        await apiFetch("/api/auth/register", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        showToast(t("toast_register_success"), "success");
+        setTimeout(() => {
+          window.location.href = "/login";
+        }, 1200);
+      } catch (err) {
+        showAlert("register-alert", err.message);
+      } finally {
+        setButtonLoading(btn, false);
+      }
+    });
+  </script>
+</body>
+</html>

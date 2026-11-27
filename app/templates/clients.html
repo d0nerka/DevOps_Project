@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block title %}Clients — DEV CRM{% endblock %}
+{% block page_title %}<span data-i18n="nav_clients">Clients</span>{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title-group">
+    <h1 data-i18n="nav_clients">Clients</h1>
+    <p><span id="clients-count-meta">0</span> <span data-i18n="records_label">records</span></p>
+  </div>
+  <div class="header-actions">
+    <a href="/api/clients/export" id="export-clients-link" class="btn btn-secondary btn-sm" download>
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      <span data-i18n="export_csv">Export CSV</span>
+    </a>
+    <button class="btn btn-primary btn-sm" onclick="openCreateClient()" data-i18n="new_client">+ New Client</button>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="filters-group">
+    <input class="input" type="text" id="search-input" data-i18n-placeholder="search_clients" placeholder="Search name, email, company...">
+    <input class="input" type="text" id="company-filter" data-i18n-placeholder="filter_company" placeholder="Filter by company...">
+    <button class="btn btn-secondary" onclick="loadClients()" data-i18n="filter_btn">Filter</button>
+  </div>
+</div>
+
+<div class="table-container">
+  <table>
+    <thead>
+      <tr>
+        <th class="sortable" onclick="handleSort('name')">
+          <span data-i18n="col_name">Name</span>
+          <span class="sort-arrow" id="sort-name">↕</span>
+        </th>
+        <th class="sortable" onclick="handleSort('email')">
+          <span data-i18n="col_email">Email</span>
+          <span class="sort-arrow" id="sort-email">↕</span>
+        </th>
+        <th data-i18n="col_phone">Phone</th>
+        <th class="sortable" onclick="handleSort('company')">
+          <span data-i18n="col_company">Company</span>
+          <span class="sort-arrow" id="sort-company">↕</span>
+        </th>
+        <th class="sortable" onclick="handleSort('created_at')">
+          <span data-i18n="col_created">Created</span>
+          <span class="sort-arrow" id="sort-created_at">↓</span>
+        </th>
+        <th data-i18n="col_actions">Actions</th>
+      </tr>
+    </thead>
+    <tbody id="clients-tbody"></tbody>
+  </table>
+</div>
+
+<!-- Unified Modal for Client (4 Tabs: Details, Comments, Tasks, History) -->
+<div class="modal-backdrop" id="client-modal">
+  <div class="modal" style="max-width: 620px;">
+    <div class="modal-header">
+      <div class="modal-title" id="client-modal-title" data-i18n="new_client">Client Card</div>
+      <button class="btn btn-secondary btn-xs" onclick="closeModal('client-modal')">✕</button>
+    </div>
+
+    <!-- 4 Tabs -->
+    <div class="modal-tabs">
+      <button type="button" class="modal-tab-btn active" data-tab="details" onclick="switchTab('client-modal', 'details')">Детали</button>
+      <button type="button" class="modal-tab-btn" data-tab="comments" id="client-tab-comments-btn" onclick="switchTab('client-modal', 'comments')">Комментарии</button>
+      <button type="button" class="modal-tab-btn" data-tab="tasks" id="client-tab-tasks-btn" onclick="switchTab('client-modal', 'tasks')">Задачи</button>
+      <button type="button" class="modal-tab-btn" data-tab="history" id="client-tab-history-btn" onclick="switchTab('client-modal', 'history')">История</button>
+    </div>
+
+    <div id="client-alert" class="alert alert-error" style="display: none;"></div>
+
+    <!-- Tab 1: Details -->
+    <div class="modal-tab-content active" data-tab-pane="details">
+      <!-- Quick creation actions for this client -->
+      <div id="client-quick-actions" style="display: none; margin-bottom: 14px; padding: 10px 12px; background: var(--bg-subtle); border-radius: var(--radius-sm); border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Быстрое действие:</span>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-secondary btn-xs" onclick="goToCreateLeadForClient()">+ Лид</button>
+          <button type="button" class="btn btn-primary btn-xs" onclick="goToCreateDealForClient()">+ Сделка</button>
+        </div>
+      </div>
+
+      <form id="client-form">
+        <input type="hidden" id="client-id">
+        <div class="form-group">
+          <label class="form-label" data-i18n="first_name">First Name</label>
+          <input class="input" type="text" id="first_name" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="last_name">Last Name</label>
+          <input class="input" type="text" id="last_name" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="email">Email</label>
+          <input class="input" type="email" id="client_email" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="phone">Phone</label>
+          <input class="input" type="text" id="phone">
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="company">Company</label>
+          <input class="input" type="text" id="company">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('client-modal')" data-i18n="cancel">Cancel</button>
+          <button type="submit" id="client-save-btn" class="btn btn-primary" data-i18n="save">Save</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Tab 2: Comments -->
+    <div class="modal-tab-content" data-tab-pane="comments">
+      <div id="client-comments-list" class="comments-feed"></div>
+      <div class="comment-form">
+        <textarea class="textarea" id="client-new-comment" placeholder="Добавить заметку о клиенте..."></textarea>
+        <button type="button" class="btn btn-primary btn-sm" onclick="sendClientComment()">Отправить</button>
+      </div>
+    </div>
+
+    <!-- Tab 3: Tasks -->
+    <div class="modal-tab-content" data-tab-pane="tasks">
+      <div id="client-tasks-list" style="margin-bottom: 12px;"></div>
+      <div style="background: var(--bg-subtle); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+        <div style="font-weight: 600; font-size: 12px; margin-bottom: 6px;">Быстрое создание задачи для клиента:</div>
+        <div style="display: flex; gap: 6px; margin-bottom: 6px;">
+          <input type="text" class="input input-sm" id="client-task-title" placeholder="Название задачи..." style="flex: 1;">
+          <input type="date" class="input input-sm" id="client-task-due" style="width: 140px;">
+        </div>
+        <button type="button" class="btn btn-primary btn-xs" onclick="sendClientTask()">+ Добавить задачу</button>
+      </div>
+    </div>
+
+    <!-- Tab 4: History -->
+    <div class="modal-tab-content" data-tab-pane="history">
+      <div id="client-history-list" class="comments-feed"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let clientsCache = [];
+  let currentSortBy = "created_at";
+  let currentOrder = "desc";
+
+  function handleSort(col) {
+    if (currentSortBy === col) {
+      currentOrder = currentOrder === "asc" ? "desc" : "asc";
+    } else {
+      currentSortBy = col;
+      currentOrder = "asc";
+    }
+    document.querySelectorAll(".sortable").forEach(th => th.classList.remove("active-sort"));
+    const activeTh = document.querySelector(`.sortable[onclick*="${col}"]`);
+    if (activeTh) activeTh.classList.add("active-sort");
+    document.querySelectorAll(".sort-arrow").forEach(span => span.textContent = "↕");
+    const arrow = document.getElementById(`sort-${col}`);
+    if (arrow) arrow.textContent = currentOrder === "asc" ? "↑" : "↓";
+    loadClients();
+  }
+
+  function renderClients() {
+    const meta = document.getElementById("clients-count-meta");
+    if (meta) meta.textContent = clientsCache.length;
+
+    const tbody = document.getElementById("clients-tbody");
+    if (!clientsCache.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6">
+            <div class="empty-state">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+              </svg>
+              <div class="empty-state-title">${t("no_clients")}</div>
+              <div class="empty-state-desc">${t("search_clients")}</div>
+              <button class="btn btn-primary btn-sm" onclick="openCreateClient()">${t("new_client")}</button>
+            </div>
+          </td>
+        </tr>
+      `;
+      return;
+    }
+    tbody.innerHTML = clientsCache.map(c => `
+      <tr style="cursor: pointer;" onclick="if(!event.target.closest('button')) openEditClient(${c.id})">
+        <td><strong>${escapeHtml(c.first_name)} ${escapeHtml(c.last_name)}</strong></td>
+        <td class="cell-mono">${escapeHtml(c.email)}</td>
+        <td class="cell-mono">${escapeHtml(c.phone || "—")}</td>
+        <td>${escapeHtml(c.company || "—")}</td>
+        <td class="cell-mono">${formatDate(c.created_at)}</td>
+        <td class="actions-cell">
+          <button class="btn btn-secondary btn-xs" onclick="openEditClient(${c.id})">${t("edit")}</button>
+          <button class="btn btn-danger btn-xs" onclick="removeClient(${c.id})">${t("delete")}</button>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  async function loadClients() {
+    const search = document.getElementById("search-input").value.trim();
+    const company = document.getElementById("company-filter").value.trim();
+    const params = new URLSearchParams();
+    if (search) params.append("search", search);
+    if (company) params.append("company", company);
+    if (currentSortBy) params.append("sort_by", currentSortBy);
+    if (currentOrder) params.append("order", currentOrder);
+
+    document.getElementById("export-clients-link").href = `/api/clients/export?${params.toString()}`;
+    clientsCache = await apiFetch(`/api/clients?${params.toString()}`);
+    renderClients();
+  }
+
+  function openCreateClient() {
+    hideAlert("client-alert");
+    switchTab("client-modal", "details");
+    document.getElementById("client-tab-comments-btn").style.display = "none";
+    document.getElementById("client-tab-tasks-btn").style.display = "none";
+    document.getElementById("client-tab-history-btn").style.display = "none";
+    document.getElementById("client-quick-actions").style.display = "none";
+
+    document.getElementById("client-modal-title").textContent = t("new_client");
+    document.getElementById("client-id").value = "";
+    document.getElementById("client-form").reset();
+    openModal("client-modal");
+  }
+
+  function openEditClient(id) {
+    const c = clientsCache.find(x => x.id === id);
+    if (!c) return;
+    hideAlert("client-alert");
+    switchTab("client-modal", "details");
+    document.getElementById("client-tab-comments-btn").style.display = "inline-block";
+    document.getElementById("client-tab-tasks-btn").style.display = "inline-block";
+    document.getElementById("client-tab-history-btn").style.display = "inline-block";
+    document.getElementById("client-quick-actions").style.display = "flex";
+
+    document.getElementById("client-modal-title").textContent = `${t("edit_client")}: ${c.first_name} ${c.last_name}`;
+    document.getElementById("client-id").value = c.id;
+    document.getElementById("first_name").value = c.first_name;
+    document.getElementById("last_name").value = c.last_name;
+    document.getElementById("client_email").value = c.email;
+    document.getElementById("phone").value = c.phone || "";
+    document.getElementById("company").value = c.company || "";
+    openModal("client-modal");
+
+    // Load tabs
+    loadComments("client", c.id, "client-comments-list");
+    loadEntityTasks("client", c.id, "client-tasks-list");
+    loadEntityHistory("client", c.id, "client-history-list");
+  }
+
+  function goToCreateLeadForClient() {
+    const clientId = document.getElementById("client-id").value;
+    if (clientId) {
+      window.location.href = `/leads?client_id=${clientId}`;
+    }
+  }
+
+  function goToCreateDealForClient() {
+    const clientId = document.getElementById("client-id").value;
+    if (clientId) {
+      window.location.href = `/deals?client_id=${clientId}`;
+    }
+  }
+
+  function sendClientComment() {
+    const clientId = Number(document.getElementById("client-id").value);
+    if (!clientId) return;
+    submitComment("client", clientId, "client-new-comment", "client-comments-list");
+  }
+
+  function sendClientTask() {
+    const clientId = Number(document.getElementById("client-id").value);
+    if (!clientId) return;
+    quickCreateTask("client", clientId, "client-task-title", "client-task-due", "client-tasks-list");
+  }
+
+  async function removeClient(id) {
+    if (!confirm(t("confirm_delete_client"))) return;
+    await apiFetch(`/api/clients/${id}`, { method: "DELETE" });
+    showToast(t("toast_deleted"), "success");
+    await loadClients();
+    updateSidebarBadge();
+  }
+
+  const debouncedSearch = debounce(loadClients, 300);
+  document.getElementById("search-input").addEventListener("input", debouncedSearch);
+  document.getElementById("company-filter").addEventListener("input", debouncedSearch);
+
+  document.getElementById("client-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    hideAlert("client-alert");
+    const btn = document.getElementById("client-save-btn");
+    setButtonLoading(btn, true, t("saving"));
+    const id = document.getElementById("client-id").value;
+    const payload = {
+      first_name: document.getElementById("first_name").value,
+      last_name: document.getElementById("last_name").value,
+      email: document.getElementById("client_email").value,
+      phone: document.getElementById("phone").value || null,
+      company: document.getElementById("company").value || null,
+    };
+    try {
+      if (id) {
+        await apiFetch(`/api/clients/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+      } else {
+        await apiFetch("/api/clients", { method: "POST", body: JSON.stringify(payload) });
+      }
+      closeModal("client-modal");
+      showToast(t("toast_saved"), "success");
+      await loadClients();
+      updateSidebarBadge();
+    } catch (err) {
+      showAlert("client-alert", err.message, "error");
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  });
+
+  window.onLanguageChange = renderClients;
+
+  (async () => {
+    if (await requireAuth()) await loadClients();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}Tasks — DEV CRM{% endblock %}
+{% block page_title %}<span data-i18n="nav_tasks">Tasks</span>{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title-group">
+    <h1 data-i18n="nav_tasks">Tasks</h1>
+    <p><span id="tasks-count-meta">0</span> <span data-i18n="records_label">records</span></p>
+  </div>
+  <div class="header-actions">
+    <a href="/api/tasks/export" id="export-tasks-btn" class="btn btn-secondary btn-sm" download>
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      <span data-i18n="export_csv">Export CSV</span>
+    </a>
+    <button class="btn btn-primary btn-sm" onclick="openCreateTask()" data-i18n="new_task">+ New Task</button>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="filters-group">
+    <div class="view-mode-toggle" style="display: flex;">
+      <button type="button" class="view-mode-btn active" id="tab-filter-all" onclick="setTaskFilter('')" data-i18n="filter_all_tasks">All</button>
+      <button type="button" class="view-mode-btn" id="tab-filter-today" onclick="setTaskFilter('today')" data-i18n="filter_today_tasks">Due Today</button>
+      <button type="button" class="view-mode-btn" id="tab-filter-overdue" onclick="setTaskFilter('overdue')" data-i18n="filter_overdue_tasks">Overdue</button>
+      <button type="button" class="view-mode-btn" id="tab-filter-done" onclick="setTaskFilter('done')" data-i18n="filter_done_tasks">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="table-container">
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 44px; text-align: center;">✓</th>
+        <th data-i18n="col_title">Title</th>
+        <th data-i18n="col_due_date">Due Date</th>
+        <th data-i18n="col_client">Client</th>
+        <th data-i18n="col_deal">Deal</th>
+        <th data-i18n="col_status">Status</th>
+        <th data-i18n="col_actions">Actions</th>
+      </tr>
+    </thead>
+    <tbody id="tasks-tbody"></tbody>
+  </table>
+</div>
+
+<!-- Modal for Create Task -->
+<div class="modal-backdrop" id="task-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="task-modal-title" data-i18n="new_task">New Task</div>
+      <button class="btn btn-secondary btn-xs" onclick="closeModal('task-modal')">✕</button>
+    </div>
+    <div id="task-alert" class="alert alert-error"></div>
+    <form id="task-form">
+      <div class="form-group">
+        <label class="form-label" data-i18n="title">Title</label>
+        <input class="input" type="text" id="task-title" required placeholder="Follow-up call or contract review...">
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="due_date">Due Date</label>
+        <input class="input" type="date" id="task-due-date">
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="client">Client</label>
+        <select class="select" id="task-client-id">
+          <option value="" data-i18n="none_option">None</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="col_deal">Deal</label>
+        <select class="select" id="task-deal-id">
+          <option value="" data-i18n="none_option">None</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('task-modal')" data-i18n="cancel">Cancel</button>
+        <button type="submit" id="task-save-btn" class="btn btn-primary" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let currentFilter = "";
+  let cachedTasksList = [];
+
+  function setTaskFilter(filter) {
+    currentFilter = filter;
+    document.querySelectorAll(".toolbar .view-mode-btn").forEach(btn => btn.classList.remove("active"));
+    if (!filter) document.getElementById("tab-filter-all").classList.add("active");
+    if (filter === "today") document.getElementById("tab-filter-today").classList.add("active");
+    if (filter === "overdue") document.getElementById("tab-filter-overdue").classList.add("active");
+    if (filter === "done") document.getElementById("tab-filter-done").classList.add("active");
+
+    const exportBtn = document.getElementById("export-tasks-btn");
+    if (filter === "done") {
+      exportBtn.href = "/api/tasks/export?is_done=true";
+    } else if (filter) {
+      exportBtn.href = `/api/tasks/export?filter=${filter}`;
+    } else {
+      exportBtn.href = "/api/tasks/export";
+    }
+
+    loadTasks();
+  }
+
+  async function loadTasks() {
+    let url = "/api/tasks";
+    const params = new URLSearchParams();
+    if (currentFilter === "done") {
+      params.append("is_done", "true");
+    } else if (currentFilter) {
+      params.append("filter", currentFilter);
+    }
+    const qs = params.toString();
+    if (qs) url += `?${qs}`;
+
+    try {
+      cachedTasksList = await apiFetch(url);
+      renderTasks(cachedTasksList);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderTasks(tasks) {
+    const tbody = document.getElementById("tasks-tbody");
+    document.getElementById("tasks-count-meta").textContent = tasks.length;
+
+    if (!tasks || tasks.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${t("no_tasks")}</td></tr>`;
+      return;
+    }
+
+    const todayStr = new Date().toISOString().split("T")[0];
+
+    tbody.innerHTML = tasks.map(task => {
+      let badge = "";
+      if (task.is_done) {
+        badge = `<span class="badge badge-success">${t("task_completed")}</span>`;
+      } else if (task.due_date && task.due_date < todayStr) {
+        badge = `<span class="badge badge-danger">${t("task_overdue")}</span>`;
+      } else if (task.due_date === todayStr) {
+        badge = `<span class="badge badge-warning">${t("task_today")}</span>`;
+      } else {
+        badge = `<span class="badge badge-gray">Active</span>`;
+      }
+
+      return `
+        <tr style="${task.is_done ? 'opacity: 0.65;' : ''}">
+          <td style="text-align: center;">
+            <input type="checkbox" ${task.is_done ? 'checked' : ''} style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--primary);" onchange="toggleTaskDoneRow(${task.id})">
+          </td>
+          <td style="font-weight: 500; ${task.is_done ? 'text-decoration: line-through;' : ''}">${task.title}</td>
+          <td style="font-family: var(--font-mono); font-size: 12.5px;">${task.due_date || "—"}</td>
+          <td>${task.client_name ? `<span class="badge badge-gray">${task.client_name}</span>` : "—"}</td>
+          <td>${task.deal_title ? `<span class="badge badge-gray">${task.deal_title}</span>` : "—"}</td>
+          <td>${badge}</td>
+          <td>
+            <button class="btn btn-danger btn-xs" onclick="deleteTaskRow(${task.id})">
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+              </svg>
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  async function toggleTaskDoneRow(taskId) {
+    try {
+      await apiFetch(`/api/tasks/${taskId}/toggle`, { method: "PATCH" });
+      await loadTasks();
+      showToast(t("toast_task_toggled"), "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function deleteTaskRow(taskId) {
+    if (!confirm(t("confirm_delete_task"))) return;
+    try {
+      await apiFetch(`/api/tasks/${taskId}`, { method: "DELETE" });
+      await loadTasks();
+      showToast(t("toast_deleted"), "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function openCreateTask() {
+    hideAlert("task-alert");
+    document.getElementById("task-form").reset();
+
+    // Populate clients and deals options
+    try {
+      const [clients, deals] = await Promise.all([
+        apiFetch("/api/clients"),
+        apiFetch("/api/deals")
+      ]);
+
+      const clientSelect = document.getElementById("task-client-id");
+      clientSelect.innerHTML = `<option value="">${t("none_option")}</option>` + 
+        clients.map(c => `<option value="${c.id}">${c.first_name} ${c.last_name} (${c.company || '—'})</option>`).join("");
+
+      const dealSelect = document.getElementById("task-deal-id");
+      dealSelect.innerHTML = `<option value="">${t("none_option")}</option>` + 
+        deals.map(d => `<option value="${d.id}">${d.title} ($${d.amount})</option>`).join("");
+
+      openModal("task-modal");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  document.getElementById("task-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    hideAlert("task-alert");
+    const saveBtn = document.getElementById("task-save-btn");
+    saveBtn.disabled = true;
+
+    const payload = {
+      title: document.getElementById("task-title").value.trim(),
+      due_date: document.getElementById("task-due-date").value || null,
+      client_id: document.getElementById("task-client-id").value ? parseInt(document.getElementById("task-client-id").value, 10) : null,
+      deal_id: document.getElementById("task-deal-id").value ? parseInt(document.getElementById("task-deal-id").value, 10) : null
+    };
+
+    try {
+      await apiFetch("/api/tasks", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      closeModal("task-modal");
+      await loadTasks();
+      showToast(t("toast_saved"), "success");
+    } catch (err) {
+      showAlert("task-alert", err.message);
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  async function init() {
+    const user = await requireAuth();
+    if (!user) return;
+    await loadTasks();
+  }
+
+  window.onLanguageChange = () => {
+    if (cachedTasksList) renderTasks(cachedTasksList);
+  };
+
+  init();
+</script>
+{% endblock %}

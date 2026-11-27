@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Profile — DEV CRM{% endblock %}
+{% block page_title %}<span data-i18n="nav_profile">Profile</span>{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title-group">
+    <h1 data-i18n="profile_settings">Account Settings</h1>
+    <p>Manage your account profile and credentials.</p>
+  </div>
+</div>
+
+<div style="max-width: 540px;">
+  <div class="panel">
+    <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);">
+      <div class="user-avatar" id="identity-monogram" style="width: 44px; height: 44px; font-size: 16px;">U</div>
+      <div>
+        <div style="font-size: 15px; font-weight: 600; color: var(--text);" id="identity-name">...</div>
+        <div style="font-size: 12px; color: var(--text-muted);" id="identity-email">...</div>
+        <span class="user-role-badge role-manager" id="identity-role" style="margin-top: 4px;">MANAGER</span>
+      </div>
+    </div>
+
+    <div id="profile-alert" class="alert"></div>
+
+    <form id="profile-form">
+      <div class="form-group">
+        <label class="form-label" data-i18n="email">Email</label>
+        <input class="input" type="email" id="profile-email" disabled>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="full_name">Full Name</label>
+        <input class="input" type="text" id="profile-name" required minlength="2">
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="new_password">New Password (leave blank to keep current)</label>
+        <input class="input" type="password" id="profile-password" minlength="6" placeholder="••••••••">
+      </div>
+      <button type="submit" id="profile-save-btn" class="btn btn-primary" data-i18n="update_profile">Update Profile</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function syncIdentityCard(user) {
+    document.getElementById("profile-email").value = user.email;
+    document.getElementById("profile-name").value = user.full_name;
+    document.getElementById("identity-name").textContent = user.full_name;
+    document.getElementById("identity-email").textContent = user.email;
+    const isAdm = (user.role || "").toLowerCase() === "admin";
+    const roleEl = document.getElementById("identity-role");
+    if (roleEl) {
+      roleEl.textContent = isAdm ? "ADMIN" : "MANAGER";
+      roleEl.className = `user-role-badge ${isAdm ? "role-admin" : "role-manager"}`;
+    }
+    const initials = (user.full_name || "U")
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(w => w[0].toUpperCase())
+      .join("");
+    document.getElementById("identity-monogram").textContent = initials || "U";
+  }
+
+  (async () => {
+    const user = await requireAuth();
+    if (!user) return;
+    syncIdentityCard(user);
+  })();
+
+  document.getElementById("profile-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    hideAlert("profile-alert");
+    const btn = document.getElementById("profile-save-btn");
+    setButtonLoading(btn, true, t("updating"));
+    const payload = {
+      full_name: document.getElementById("profile-name").value,
+    };
+    const pwd = document.getElementById("profile-password").value;
+    if (pwd) payload.password = pwd;
+
+    try {
+      const updated = await apiFetch("/api/auth/me", {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      syncIdentityCard(updated);
+      document.getElementById("profile-password").value = "";
+      showToast(t("toast_profile_updated"), "success");
+    } catch (err) {
+      showAlert("profile-alert", err.message, "error");
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  });
+</script>
+{% endblock %}
